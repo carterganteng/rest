@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carter Restaurant Chibi</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom font for a cuter look (Using Chewy font) */
+        @import url('https://fonts.googleapis.com/css2?family=Chewy&family=Inter:wght@400;600;800&display=swap');
+        
+        body {
+            font-family: 'Chewy', cursive; /* Using Chewy as the primary font */
+            background-color: #f7e6e9; /* Very light pink background */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* Styling for the speech bubble */
+        .speech-bubble {
+            position: relative;
+            background: #fff;
+            border-radius: .8em; /* Rounder */
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 6px 10px -2px rgba(215, 87, 107, 0.3); /* Cuter shadow */
+        }
+
+        .speech-bubble:after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border: 15px solid transparent;
+            border-top-color: #fff;
+            border-bottom: 0;
+            border-left: 0;
+            margin-left: -7.5px;
+            margin-bottom: -15px;
+        }
+
+        .chibi-text {
+            font-family: 'Chewy', cursive;
+            color: #d13a5a; /* Dark pink color */
+        }
+
+        /* Custom scrollbar for menu */
+        #menu-container::-webkit-scrollbar {
+            width: 8px;
+            background-color: #f0f0f0;
+            border-radius: 10px;
+        }
+
+        #menu-container::-webkit-scrollbar-thumb {
+            background-color: #ffb6c1; /* Soft pink scrollbar thumb */
+            border-radius: 10px;
+        }
+        
+        .cute-button {
+            border: 3px solid #d13a5a;
+            box-shadow: 0 4px 0 #d13a5a;
+            transition: all 0.1s ease;
+        }
+
+        .cute-button:hover {
+            box-shadow: 0 2px 0 #d13a5a;
+            transform: translateY(2px);
+        }
+
+        .cute-button:active {
+            box-shadow: none;
+            transform: translateY(4px);
+        }
+        
+        .item-card {
+            border: 2px solid #ffb6c1;
+            box-shadow: 0 4px 6px -1px rgba(255, 182, 193, 0.5);
+        }
+
+        /* Custom style for Chibi Carter image */
+        .chibi-image {
+            width: 150px; /* Slightly larger size */
+            height: auto;
+            object-fit: contain;
+            /* No border/radius, just shadow */
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+    </style>
+</head>
+<body>
+
+<div id="game-container" class="w-full max-w-md bg-white p-6 rounded-[35px] shadow-2xl border-4 border-pink-400 transform transition-all duration-300">
+    <!-- Game content will be rendered here -->
+</div>
+
+<script>
+    const gameContainer = document.getElementById('game-container');
+    let gameState = {
+        screen: 'welcome',
+        order: {},
+        total: 0,
+        message: "Welcome to Carter's! What can I get started for you today?",
+        // Use a random ID to simulate a session ID or order ID (Telegram bot needs to know this)
+        sessionId: '#' + Math.floor(Math.random() * 90000 + 10000), 
+    };
+
+    // New Menu List (with Rupiah prices)
+    const menuItems = [
+        { id: 'mieayam', name: '🍜 Mie Ayam', price: 15000, desc: 'Chicken, noodles, and special broth.' },
+        { id: 'nasigoreng', name: '🍚 Nasi Goreng', price: 20000, desc: 'Carter\'s signature fried rice, delicious!' },
+        { id: 'ayamteriyaki', name: '🍗 Ayam Teriyaki', price: 25000, desc: 'Chicken with sweet Teriyaki sauce.' },
+        { id: 'bakso', name: '🍲 Bakso', price: 12000, desc: 'Meatballs in savory broth.' },
+        { id: 'burger', name: '🍔 Burger', price: 30000, desc: 'Classic burger. (Extra Cheese 🧀: Rp 5,000)' },
+        { id: 'eskrim', name: '🍦 Es Krim', price: 8000, desc: 'A sweet dessert, various flavors.' },
+        { id: 'pizza', name: '🍕 Pizza', price: 45000, desc: 'Warm pizza. (Extra Cheese 🧀: Rp 7,000)' },
+        { id: 'sate', name: '🥓 Sate', price: 18000, desc: 'Grilled skewers with peanut sauce.' },
+        { id: 'sushi', name: '🍣 Sushi', price: 35000, desc: 'Japanese-style rolled rice.' },
+        { id: 'ramen', name: '🥘 Ramen', price: 28000, desc: 'Warm Japanese noodle soup.' },
+        { id: 'steak', name: '🥩 Steak', price: 55000, desc: 'Premium cut of meat.' },
+        { id: 'buburayam', name: '🥣 Bubur Ayam', price: 10000, desc: 'Soft chicken porridge with toppings.' },
+        { id: 'lasagna', name: '🍝 Lasagna', price: 40000, desc: 'Layered pasta. (Extra Cheese 🧀: Rp 6,000)' },
+    ];
+
+    // --- Helper Functions ---
+
+    function formatCurrency(amount) {
+        return 'Rp ' + amount.toLocaleString('id-ID');
+    }
+
+    function calculateTotal() {
+        let newTotal = 0;
+        for (const itemId in gameState.order) {
+            const item = menuItems.find(i => i.id === itemId);
+            if (item) {
+                newTotal += item.price * gameState.order[itemId];
+            }
+        }
+        gameState.total = newTotal;
+        render(); 
+    }
+
+    function changeQuantity(itemId, change) {
+        let currentQty = gameState.order[itemId] || 0;
+        let newQty = Math.max(0, currentQty + change);
+        
+        if (newQty > 0) {
+            gameState.order[itemId] = newQty;
+        } else {
+            delete gameState.order[itemId];
+        }
+        calculateTotal();
+    }
+    
+    // Function to copy the confirmation string to clipboard
+    function copyConfirmationCode() {
+        const codeElement = document.getElementById('confirmation-code');
+        const codeText = codeElement.innerText.trim();
+        
+        // Use document.execCommand('copy') for better compatibility in iFrames
+        const textarea = document.createElement('textarea');
+        textarea.value = codeText;
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+            document.execCommand('copy');
+            alertMessage('Copied to clipboard! Now paste it into Telegram.');
+        } catch (err) {
+            alertMessage('Failed to copy. Please manually select and copy the code.');
+        }
+        document.body.removeChild(textarea);
+    }
+    
+    // Custom message box instead of alert()
+    function alertMessage(message) {
+        const messageBox = document.createElement('div');
+        messageBox.className = 'fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-gray-800 text-white px-6 py-3 rounded-xl shadow-2xl z-50 transition-opacity duration-300 opacity-0';
+        messageBox.innerText = message;
+        document.body.appendChild(messageBox);
+        
+        setTimeout(() => {
+            messageBox.style.opacity = '1';
+        }, 10);
+
+        setTimeout(() => {
+            messageBox.style.opacity = '0';
+            setTimeout(() => {
+                document.body.removeChild(messageBox);
+            }, 300);
+        }, 2000);
+    }
+
+
+    // --- Component Rendering Functions ---
+
+    function renderChibiCarter(message) {
+        return `
+            <div class="flex flex-col items-center">
+                <div class="speech-bubble w-11/12 text-center">
+                    <p class="text-xl chibi-text">${message}</p>
+                </div>
+                <!-- Using chibi.png as the character image -->
+                <img 
+                    src="chibi.png"
+                    alt="Chibi Carter Chef"
+                    class="chibi-image -mt-8"
+                    onerror="this.onerror=null;this.src='https://placehold.co/150x200/ffe4e1/d13a5a?text=CHEF+CARTER';"
+                >
+            </div>
+        `;
+    }
+
+    function renderWelcomeScreen() {
+        // Generate a new Session ID when starting a new order
+        gameState.sessionId = '#' + Math.floor(Math.random() * 90000 + 10000); 
+
+        return `
+            ${renderChibiCarter(gameState.message)}
+            <div class="mt-8 text-center">
+                <div class="p-3 bg-pink-100 rounded-xl mb-4 text-pink-700 font-bold text-lg font-sans">
+                    Session ID: <span class="text-pink-900">${gameState.sessionId}</span>
+                </div>
+                <button onclick="gotoScreen('menu')" class="w-full p-4 bg-pink-500 text-white font-bold text-2xl rounded-2xl cute-button hover:bg-pink-600 transition duration-150">
+                    View Menu
+                </button>
+            </div>
+        `;
+    }
+
+    function renderMenuScreen() {
+        const orderSummary = Object.keys(gameState.order).map(itemId => {
+            const item = menuItems.find(i => i.id === itemId);
+            return `<div class="flex justify-between items-center text-sm font-semibold text-gray-700 bg-pink-100 p-2 rounded-xl mb-1 border border-pink-200">
+                <span>${gameState.order[itemId]} x ${item.name}</span>
+                <span class="font-extrabold">${formatCurrency(item.price * gameState.order[itemId])}</span>
+            </div>`;
+        }).join('');
+
+        const menuContent = menuItems.map(item => {
+            const qty = gameState.order[item.id] || 0;
+            return `
+                <div class="item-card flex justify-between items-center p-3 bg-white rounded-2xl mb-3">
+                    <div class="flex-1">
+                        <p class="text-xl font-bold text-pink-700">${item.name}</p>
+                        <p class="text-md font-extrabold text-green-600">${formatCurrency(item.price)}</p>
+                        <p class="text-xs text-gray-500 font-sans">${item.desc}</p>
+                    </div>
+                    <div class="flex items-center space-x-2 ml-4">
+                        <button onclick="changeQuantity('${item.id}', -1)" class="bg-red-400 text-white w-9 h-9 rounded-full shadow-md hover:bg-red-500 text-2xl font-bold transition duration-150 transform hover:scale-110">-</button>
+                        <span class="text-2xl font-bold text-gray-800 w-8 text-center">${qty}</span>
+                        <button onclick="changeQuantity('${item.id}', 1)" class="bg-green-400 text-white w-9 h-9 rounded-full shadow-md hover:bg-green-500 text-2xl font-bold transition duration-150 transform hover:scale-110">+</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        const isOrderEmpty = gameState.total === 0;
+
+        return `
+            ${renderChibiCarter("What delicious dish are you craving today?")}
+            
+            <div id="menu-container" class="h-80 overflow-y-auto p-3 bg-pink-50 rounded-2xl shadow-inner mb-4 border-2 border-pink-300">
+                ${menuContent}
+            </div>
+
+            <div class="p-4 bg-pink-200 rounded-2xl mb-4 shadow-md">
+                <h3 class="text-xl font-extrabold text-pink-800 flex justify-between">
+                    <span>Order Details (${Object.keys(gameState.order).length}):</span>
+                </h3>
+                ${orderSummary.length > 0 ? `<div class="mt-2 pt-2 border-t-2 border-pink-300">${orderSummary}</div>` : '<p class="text-gray-500 mt-2 font-sans">No items selected yet.</p>'}
+            </div>
+            
+            <div class="p-4 bg-pink-400 text-white rounded-2xl mb-4 shadow-lg flex justify-between items-center">
+                <span class="text-2xl font-extrabold">Order Total:</span>
+                <span id="order-total" class="text-3xl font-extrabold">${formatCurrency(gameState.total)}</span>
+            </div>
+
+            <button ${isOrderEmpty ? 'disabled' : ''} onclick="gotoScreen('payment')" class="w-full p-4 bg-green-500 text-white font-bold text-2xl rounded-2xl cute-button hover:bg-green-600 transition duration-150 ${isOrderEmpty ? 'opacity-50 cursor-not-allowed' : ''}">
+                Proceed to Payment
+            </button>
+        `;
+    }
+
+    function renderPaymentScreen() {
+        const itemizedList = Object.keys(gameState.order).map(itemId => {
+            const item = menuItems.find(i => i.id === itemId);
+            return `<li class="flex justify-between border-b border-gray-100 py-1 text-lg font-sans">
+                <span>${gameState.order[itemId]} x ${item.name}</span>
+                <span class="font-extrabold">${formatCurrency(item.price * gameState.order[itemId])}</span>
+            </li>`;
+        }).join('');
+
+        return `
+            ${renderChibiCarter(`Your total is ${formatCurrency(gameState.total)}. How would you like to pay?`)}
+
+            <div class="bg-pink-100 p-4 rounded-xl shadow-inner mb-4 border-2 border-pink-300">
+                <h3 class="text-2xl font-bold text-pink-800 mb-3">Order Summary (ID: ${gameState.sessionId}):</h3>
+                <ul class="text-gray-700 mb-3 space-y-1">${itemizedList}</ul>
+                <div class="text-3xl font-extrabold text-pink-900 border-t-4 border-pink-400 pt-3 flex justify-between mt-3">
+                    <span>Final Total:</span>
+                    <span>${formatCurrency(gameState.total)}</span>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <!-- Payment buttons lead directly to choice screen for simulation -->
+                <button onclick="gotoScreen('choice')" class="w-full p-4 bg-blue-500 text-white font-bold text-2xl rounded-2xl cute-button hover:bg-blue-600">
+                    Pay with Card (Simulated)
+                </button>
+                <button onclick="gotoScreen('choice')" class="w-full p-4 bg-yellow-500 text-white font-bold text-2xl rounded-2xl cute-button hover:bg-yellow-600">
+                    Pay with Cash (Simulated)
+                </button>
+                <button onclick="gotoScreen('menu')" class="w-full text-pink-600 font-semibold mt-4 text-lg hover:underline font-sans">
+                    ← Back to Menu
+                </button>
+            </div>
+        `;
+    }
+
+    function renderChoiceScreen() {
+        return `
+            ${renderChibiCarter("Payment complete! Are you dining in, or should we prepare this for delivery?")}
+            
+            <div class="space-y-4 mt-8">
+                <button onclick="gotoScreen('end', 'Dine-in')" class="w-full p-5 bg-purple-500 text-white font-bold text-2xl rounded-2xl cute-button hover:bg-purple-600 flex items-center justify-center">
+                    <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+                    Dine-in
+                </button>
+                <button onclick="gotoScreen('end', 'Delivery')" class="w-full p-5 bg-red-500 text-white font-bold text-2xl rounded-2xl cute-button hover:bg-red-600 flex items-center justify-center">
+                    <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.828 0l-4.243-4.243m-1.015-1.015L11.586 7.1a2 2 0 012.828 0l4.243 4.243m-5.657 5.657a1 1 0 01-1.414 0l-1.414-1.414m1.414 1.414L11.586 7.1"></path></svg>
+                    Delivery
+                </button>
+            </div>
+        `;
+    }
+
+    function generateConfirmationCode(orderType) {
+        // Generate the items list for the bot to parse
+        const itemList = Object.keys(gameState.order).map(itemId => {
+            const item = menuItems.find(i => i.id === itemId);
+            return `${item.emoji} ${item.name} (${gameState.order[itemId]})`;
+        }).join(', ');
+        
+        // Final structured confirmation string for the bot (simulating web_app_data)
+        // Format: CONFIRMATION|Order ID: [ID]|Total: [Amount]|Items: [Item List]|Type: [Type]
+        return `CONFIRMATION|Order ID: ${gameState.sessionId}|Total: ${gameState.total}|Items: ${itemList}|Type: ${orderType}`;
+    }
+
+    function renderEndScreen(choice) {
+        let finalMessage = "Please copy the code below and paste it back into Telegram to finalize your order!";
+        
+        const confirmationCode = generateConfirmationCode(choice);
+
+        return `
+            ${renderChibiCarter(finalMessage)}
+            
+            <div class="mt-8 text-center p-5 bg-pink-100 rounded-2xl border-2 border-pink-300 shadow-md">
+                <p class="text-xl font-extrabold text-pink-700 mb-2">Order Finalized: ${choice.toUpperCase()}</p>
+                <p class="text-sm font-sans text-gray-600 mb-3">Copy the following code and send it to the bot:</p>
+                
+                <div id="confirmation-code" class="bg-gray-800 text-white p-3 rounded-lg text-xs break-all font-mono mb-4 cursor-pointer">
+                    ${confirmationCode}
+                </div>
+                
+                <button onclick="copyConfirmationCode()" class="w-full p-3 bg-blue-500 text-white font-bold text-lg rounded-xl cute-button hover:bg-blue-600">
+                    Copy Code to Telegram
+                </button>
+                
+                <p class="text-xs text-gray-500 mt-2 font-sans">
+                    Note: This code confirms your order to the bot.
+                </p>
+            </div>
+
+            <div class="mt-6">
+                <!-- Clear the order but keep the session ID for now -->
+                <button onclick="window.location.reload()" class="w-full p-4 bg-pink-500 text-white font-bold text-2xl rounded-2xl cute-button hover:bg-pink-600">
+                    Start New Order
+                </button>
+            </div>
+        `;
+    }
+
+
+    // --- Core Game Loop ---
+
+    function gotoScreen(screen, optionalParam = null) {
+        gameState.screen = screen;
+        
+        if (screen === 'end') {
+            render(optionalParam);
+            // Clear order state after displaying confirmation, ready for reload/next order
+            gameState.order = {};
+            gameState.total = 0;
+            gameState.message = "Welcome back! Ready for another order?";
+        } else {
+            render();
+        }
+    }
+
+    function render(optionalParam = null) {
+        let content = '';
+
+        switch (gameState.screen) {
+            case 'welcome':
+                content = renderWelcomeScreen();
+                break;
+            case 'menu':
+                content = renderMenuScreen();
+                break;
+            case 'payment':
+                if (gameState.total === 0) {
+                    gameState.message = "Looks like you haven't picked anything! Please select from the menu first.";
+                    gameState.screen = 'welcome';
+                    content = renderWelcomeScreen();
+                } else {
+                    content = renderPaymentScreen();
+                }
+                break;
+            case 'choice':
+                content = renderChoiceScreen();
+                break;
+            case 'end':
+                content = renderEndScreen(optionalParam);
+                break;
+            default:
+                content = renderWelcomeScreen();
+        }
+
+        gameContainer.innerHTML = content;
+    }
+
+    // Initial render
+    window.onload = () => {
+        render();
+        // Expose global functions for button clicks
+        window.gotoScreen = gotoScreen;
+        window.changeQuantity = changeQuantity;
+        window.calculateTotal = calculateTotal; 
+        window.copyConfirmationCode = copyConfirmationCode; // expose the new function
+    };
+
+</script>
+</body>
+</html>
+
